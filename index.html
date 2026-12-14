@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>裙子 3D 工具</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <section id="stage" aria-label="裙子 3D 预览">
+    <div id="gl"></div>
+    <div class="toolbar">
+      <div class="toolgroup" role="group" aria-label="动画">
+        <button id="playBtn" aria-pressed="true" title="暂停摆动">
+          <svg id="playIcon" width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="1.5" width="3.4" height="11" rx="1" fill="currentColor"/><rect x="8.6" y="1.5" width="3.4" height="11" rx="1" fill="currentColor"/></svg>
+          <span id="playLabel">暂停</span>
+        </button>
+        <button id="rotateBtn" aria-pressed="false" title="自动旋转">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M21 3v4h-4"/></svg>
+          自动旋转
+        </button>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn primary" id="exportTopBtn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m6.5 10.5 5.5 5.5 5.5-5.5"/><path d="M4 20h16"/></svg>
+        导出 GLB
+      </button>
+    </div>
+    <div id="zoomBox" role="group" aria-label="缩放">
+      <button id="zoomIn" aria-label="放大">+</button>
+      <button id="zoomOut" aria-label="缩小">−</button>
+      <button id="zoomFit" aria-label="复位视角">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      </button>
+    </div>
+    <div id="camBar">
+      <div id="camPresets" role="group" aria-label="相机预设"></div>
+      <div id="hint">拖拽旋转 · 双指缩放 · 双指拖动平移</div>
+    </div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="errBox" role="alert"></div>
+  </section>
+
+  <aside id="panel" aria-label="设置面板">
+    <div id="panelHead" role="tablist" aria-label="设置分组">
+      <button class="tab" role="tab" data-tab="style" aria-selected="true">款式花纹</button>
+      <button class="tab" role="tab" data-tab="cloth" aria-selected="false">布料与风</button>
+      <button class="tab" role="tab" data-tab="view" aria-selected="false">视图与光</button>
+      <button id="collapseBtn" aria-label="收起或展开面板"><span class="chev">▾</span></button>
+    </div>
+    <div id="panelBody">
+      <!-- 款式花纹 -->
+      <div class="tabpage on" id="page-style">
+        <div class="group">
+          <h3>款式</h3>
+          <div class="styleGrid" id="styleGrid"></div>
+        </div>
+        <div class="group" id="pleatTypeGroup">
+          <h3>褶型</h3>
+          <div class="seg" id="pleatTypeSeg"></div>
+          <p class="note" id="pleatNote"></p>
+        </div>
+        <div class="group">
+          <h3>尺寸与褶皱</h3>
+          <div id="styleSliders"></div>
+        </div>
+        <div class="group">
+          <h3>花纹 <span class="sub" id="patternName"></span></h3>
+          <div class="patGrid" id="patGrid"></div>
+          <div id="patSliders"></div>
+          <p class="note">点「上传」可用自己的图片作花纹，建议用可无缝平铺的图案。</p>
+        </div>
+        <div class="group">
+          <h3>配色</h3>
+          <div class="colorRow" id="colorRow"></div>
+          <div class="palettes" id="palettes" style="margin-top:10px"></div>
+        </div>
+      </div>
+      <!-- 布料与风 -->
+      <div class="tabpage" id="page-cloth">
+        <div class="group">
+          <h3>布料质感</h3>
+          <div class="seg" id="fabricSeg"></div>
+          <p class="note" id="fabricNote"></p>
+        </div>
+        <div class="group">
+          <h3>风与摆动</h3>
+          <div id="windSliders"></div>
+          <p class="note">风向以裙子正面为 0°，顺时针为正。摆动是顶点波动模拟，导出时取当前姿态。</p>
+        </div>
+        <div class="group">
+          <button class="wideBtn" id="playBtn2">暂停摆动</button>
+        </div>
+      </div>
+      <!-- 视图与光 -->
+      <div class="tabpage" id="page-view">
+        <div class="group">
+          <h3>背景</h3>
+          <div class="seg wrap2" id="bgSeg"></div>
+        </div>
+        <div class="group">
+          <h3>显示</h3>
+          <div id="viewSwitches"></div>
+        </div>
+        <div class="group">
+          <h3>光照</h3>
+          <div id="lightSliders"></div>
+        </div>
+        <div class="group">
+          <h3>导出说明</h3>
+          <p class="note" style="margin-top:0">GLB 含当前花纹贴图与摆动姿态，尺寸为米、Y 轴向上，可直接导入 Blender。OBJ 含 UV 与法线（不含贴图）。PNG 保存当前画面。</p>
+        </div>
+        <div class="group">
+          <button class="wideBtn" id="resetBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 3v4h4"/></svg>
+            恢复默认设置
+          </button>
+        </div>
+      </div>
+    </div>
+    <div id="exportBar">
+      <button class="btn primary" id="exportGLB">导出模型 GLB（含贴图）</button>
+      <div class="row">
+        <button class="btn" id="exportOBJ">导出 OBJ</button>
+        <button class="btn" id="exportPNG">保存图片 PNG</button>
+      </div>
+    </div>
+  </aside>
+</div>
+<input type="file" id="uploadInput" accept="image/*" class="hidden" aria-label="上传花纹图片">
+<script src="vendor/three-bundle.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
